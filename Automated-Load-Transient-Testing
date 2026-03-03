@@ -1,0 +1,43 @@
+import pyvisa
+import csv
+from datetime import datetime
+
+rm = pyvisa.ResourceManager()
+
+scope = rm.open_resource('USB::SCOPE')
+supply = rm.open_resource('USB::SUPPLY')
+eload = rm.open_resource('USB::LOAD')
+
+# Configure Supply
+supply.write("VOLT 5")
+supply.write("OUTP ON")
+
+# Configure Electronic Load
+eload.write("MODE DYNAMIC")
+eload.write("CURR:LOW 0.3")
+eload.write("CURR:HIGH 2.4")
+eload.write("FREQ 1000")
+
+# Configure Scope
+scope.write("TIM:SCAL 100e-6")
+scope.write("TRIG:EDGE:SOUR CH1")
+
+# Trigger test
+eload.write("INPUT ON")
+scope.write("SINGLE")
+
+# Read measurements
+vmax = float(scope.query("MEAS:VMAX?"))
+vmin = float(scope.query("MEAS:VMIN?"))
+
+timestamp = datetime.now()
+
+status = "PASS"
+if vmax > 3.63 or vmin < 2.97:
+    status = "FAIL"
+
+with open("results.csv", "a", newline='') as f:
+    writer = csv.writer(f)
+    writer.writerow([timestamp, vmax, vmin, status])
+
+print("Test Completed:", status)
